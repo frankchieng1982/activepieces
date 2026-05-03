@@ -54,6 +54,7 @@ const IncompleteSettingsButton: React.FC<IncompleteSettingsButtonProps> = ({
           variant="ghost"
           className="h-[28px] hover:bg-amber-50 p-2 dark:hover:bg-amber-950 dark:bg-amber-950 bg-amber-50 border border-solid border-amber-500 hover:border-amber-700 dark:hover:border-amber-600  dark:border-amber-900 dark:text-amber-600 text-amber-700 hover:text-amber-700 dark:hover:text-amber-600   animate-fade"
           key={'complete-flow-button'}
+          data-testid="incomplete-settings-button"
           onClick={(e) => {
             setDialogOpen(true);
             e.stopPropagation();
@@ -66,7 +67,7 @@ const IncompleteSettingsButton: React.FC<IncompleteSettingsButtonProps> = ({
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[500px]" data-testid="incomplete-steps-dialog">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-amber-500" />
@@ -86,6 +87,7 @@ const IncompleteSettingsButton: React.FC<IncompleteSettingsButtonProps> = ({
                   key={step.name}
                   variant="ghost"
                   className="w-full justify-start h-auto py-3 px-4 hover:bg-accent text-left"
+                  data-testid={`incomplete-step-item-${step.name}`}
                   onClick={() => navigateToStep(step.name)}
                 >
                   <div className="flex items-center justify-between w-full">
