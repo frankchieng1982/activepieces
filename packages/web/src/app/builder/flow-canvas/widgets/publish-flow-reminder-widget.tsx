@@ -126,6 +126,7 @@ const PublishFlowReminderWidget = () => {
                   loading={isSaving}
                   //for e2e tests
                   name="Publish"
+                  data-testid="publish-button"
                   onClick={() => publish()}
                   disabled={!isValid}
                 >

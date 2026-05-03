@@ -12,6 +12,7 @@ import {
     FlowOperationStatus,
     FlowOperationType,
     flowPieceUtil,
+    flowStructureUtil,
     FlowStatus,
     FlowVersion,
     FlowVersionId,
@@ -455,6 +456,8 @@ export const flowService = (log: FastifyBaseLogger) => ({
             versionId: undefined,
         })
 
+        validateFlowForPublishing({ flowVersion: flowVersionToPublish })
+
         if (flowToUpdate.status === FlowStatus.ENABLED && !isNil(flowToUpdate.publishedVersionId)) {
             await triggerSourceService(log).disable({
                 flowId: flowToUpdate.id,
@@ -622,7 +625,7 @@ export const flowService = (log: FastifyBaseLogger) => ({
 
     async countFlowsByProjects(projectIds: ProjectId[]): Promise<Map<ProjectId, number>> {
         if (projectIds.length === 0) return new Map()
-        
+
         const result = await flowRepo()
             .createQueryBuilder('flow')
             .select('flow.projectId', 'projectId')
@@ -630,13 +633,13 @@ export const flowService = (log: FastifyBaseLogger) => ({
             .where('flow.projectId IN (:...projectIds)', { projectIds })
             .groupBy('flow.projectId')
             .getRawMany()
-        
+
         return new Map(result.map(r => [r.projectId, parseInt(r.count)]))
     },
 
     async countActiveFlowsByProjects(projectIds: ProjectId[]): Promise<Map<ProjectId, number>> {
         if (projectIds.length === 0) return new Map()
-        
+
         const result = await flowRepo()
             .createQueryBuilder('flow')
             .select('flow.projectId', 'projectId')
@@ -645,7 +648,7 @@ export const flowService = (log: FastifyBaseLogger) => ({
             .andWhere('flow.status = :status', { status: FlowStatus.ENABLED })
             .groupBy('flow.projectId')
             .getRawMany()
-        
+
         return new Map(result.map(r => [r.projectId, parseInt(r.count)]))
     },
 })
@@ -877,4 +880,24 @@ async function createNewDraftIfVersionIsPublished({
         })
     }
     return lastVersion
+}
+
+function validateFlowForPublishing({ flowVersion }: { flowVersion: FlowVersion }): void {
+    const allSteps = flowStructureUtil.getAllSteps(flowVersion.trigger)
+    const invalidSteps = allSteps.filter((step) => {
+        const isSkipped = 'skip' in step && step.skip === true
+        return !step.valid && !isSkipped
+    })
+
+    if (invalidSteps.length > 0) {
+        const stepDetails = invalidSteps
+            .map((step) => `${step.displayName} (${step.name})`)
+            .join(', ')
+        throw new ActivepiecesError({
+            code: ErrorCode.FLOW_OPERATION_INVALID,
+            params: {
+                message: `Cannot publish flow with ${invalidSteps.length} invalid or incomplete step(s): ${stepDetails}. Please complete all required fields and connections before publishing.`,
+            },
+        })
+    }
 }
