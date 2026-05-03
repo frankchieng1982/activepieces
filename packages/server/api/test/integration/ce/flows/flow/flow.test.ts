@@ -269,6 +269,71 @@ describe('Flow API', () => {
                 expect(responseBody.templateId).toBeNull()
             }
         })
+
+        it('Fails to publish flow with invalid steps', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockPieceMetadata1 = createMockPieceMetadata({
+                name: '@activepieces/piece-schedule',
+                version: '0.1.5',
+                triggers: {
+                    every_hour: {
+                        name: 'every_hour',
+                        displayName: 'Every Hour',
+                        description: 'Triggers the current flow every hour',
+                        requireAuth: true,
+                        props: {},
+                        type: TriggerStrategy.WEBHOOK,
+                        handshakeConfiguration: { strategy: WebhookHandshakeStrategy.NONE },
+                        renewConfiguration: { strategy: WebhookRenewStrategy.NONE },
+                        sampleData: {},
+                        testStrategy: TriggerTestStrategy.TEST_FUNCTION,
+                    },
+                },
+                pieceType: PieceType.OFFICIAL,
+                packageType: PackageType.REGISTRY,
+            })
+            await db.save('piece_metadata', mockPieceMetadata1)
+
+            const mockFlow = createMockFlow({
+                projectId: ctx.project.id,
+                status: FlowStatus.DISABLED,
+            })
+            await db.save('flow', mockFlow)
+
+            const mockFlowVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                updatedBy: ctx.user.id,
+                state: FlowVersionState.DRAFT,
+                trigger: {
+                    type: FlowTriggerType.PIECE,
+                    settings: {
+                        pieceName: '@activepieces/piece-schedule',
+                        pieceVersion: '0.1.5',
+                        input: { run_on_weekends: false },
+                        triggerName: 'every_hour',
+                        propertySettings: {
+                            run_on_weekends: { type: PropertyExecutionType.MANUAL },
+                        },
+                    },
+                    valid: false,
+                    name: 'trigger',
+                    displayName: 'Schedule',
+                    lastUpdatedDate: new Date().toISOString(),
+                },
+            })
+            await db.save('flow_version', mockFlowVersion)
+
+            const response = await ctx.post(`/v1/flows/${mockFlow.id}`, {
+                type: FlowOperationType.LOCK_AND_PUBLISH,
+                request: {},
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.UNPROCESSABLE_ENTITY)
+            const responseBody = response?.json()
+            expect(responseBody?.code).toBe('FLOW_OPERATION_INVALID')
+            expect(responseBody?.params?.message).toContain('invalid or incomplete step')
+        })
     })
 
     describe('List Flows endpoint', () => {
